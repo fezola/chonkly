@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      background: #0a0a0a;
+      color: #fff;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* ── PLACEHOLDER STATE ── */
+    #placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      color: #444;
+      text-align: center;
+      padding: 2rem;
+    }
+    #placeholder svg { opacity: 0.3; }
+    #placeholder p { font-size: 0.9rem; line-height: 1.6; }
+
+    /* ── IMAGE CONTAINER ── */
+    #image-container {
+      display: none;
+      position: relative;
+      width: 100%;
+      height: 100%;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #chonk-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: blur(22px) brightness(0.6);
+      transform: scale(1.08); /* hide blur edges */
+      transition: filter 1.2s ease, transform 1.2s ease;
+    }
+    #chonk-img.unlocked {
+      filter: blur(0) brightness(1);
+      transform: scale(1);
+    }
+
+    /* ── LOCK OVERLAY ── */
+    #lock-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.2rem;
+      background: rgba(0,0,0,0.4);
+      backdrop-filter: blur(2px);
+      transition: opacity 0.6s ease;
+    }
+    #lock-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .lock-icon {
+      width: 56px;
+      height: 56px;
+      background: rgba(255,255,255,0.07);
+      border: 1.5px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lock-text {
+      text-align: center;
+    }
+    .lock-text h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 0.25rem;
+    }
+    .lock-text p {
+      font-size: 0.8rem;
+      color: rgba(255,255,255,0.45);
+    }
+
+    #unlock-btn {
+      background: linear-gradient(90deg, #9945FF 0%, #14F195 100%);
+      color: #0a0a0a;
+      border: none;
+      border-radius: 10px;
+      padding: 0.65em 1.8em;
+      font-size: 0.92rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 0 0 rgba(153,69,255,0);
+    }
+    #unlock-btn:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 24px rgba(153,69,255,0.4);
+    }
+    #unlock-btn:active { transform: translateY(0); }
+    #unlock-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* ── UNLOCKED BADGE ── */
+    #unlocked-badge {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: #14F195;
+      color: #0a0a0a;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0.35em 0.9em;
+      border-radius: 100px;
+      display: none;
+      animation: badge-pop 0.4s ease;
+    }
+    @keyframes badge-pop {
+      from { transform: scale(0.7); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    /* ── LOADING SPINNER ── */
+    #unlock-spinner {
+      display: none;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(0,0,0,0.3);
+      border-top-color: #0a0a0a;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin-left: 0.5rem;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <!-- Default placeholder -->
+  <div id="placeholder">
+    <svg width="52" height="52" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="10" width="44" height="32" rx="6" stroke="#555" stroke-width="2" fill="none"/>
+      <circle cx="17" cy="22" r="5" stroke="#555" stroke-width="2" fill="none"/>
+      <path d="M4 34 L14 24 L22 32 L30 22 L48 38" stroke="#555" stroke-width="2" stroke-linejoin="round" fill="none"/>
+    </svg>
+    <p>Upload an image from the panel above.<br/>It will appear here — locked and blurred.</p>
+  </div>
+
+  <!-- Image container (hidden until image uploaded) -->
+  <div id="image-container">
+    <img id="chonk-img" src="" alt="Locked chonk content" />
+
+    <div id="lock-overlay">
+      <div class="lock-icon">
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="5" y="12" width="16" height="11" rx="3" stroke="white" stroke-width="1.8" fill="none"/>
+          <path d="M9 12V8.5a4 4 0 018 0V12" stroke="white" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+          <circle cx="13" cy="17.5" r="1.5" fill="white"/>
+        </svg>
+      </div>
+      <div class="lock-text">
+        <h3>Premium Content Locked</h3>
+        <p>Pay 0.01 SOL on Devnet to reveal</p>
+      </div>
+      <button id="unlock-btn" data-amount="0.01" data-recipient="PASTE_YOUR_DEVNET_WALLET" data-target="#secret">
+        Unlock — 0.01 SOL
+        <span id="unlock-spinner"></span>
+      </button>
+    </div>
+
+    <div id="unlocked-badge">✓ Unlocked</div>
+  </div>
+
+  <script>
+    const placeholder = document.getElementById('placeholder');
+    const imageContainer = document.getElementById('image-container');
+    const chonkImg = document.getElementById('chonk-img');
+    const lockOverlay = document.getElementById('lock-overlay');
+    const unlockBtn = document.getElementById('unlock-btn');
+    const spinner = document.getElementById('unlock-spinner');
+    const unlockedBadge = document.getElementById('unlocked-badge');
+
+    // Receive messages from parent
+    window.addEventListener('message', (event) => {
+      const { type, src, target, address } = event.data || {};
+
+      if (type === 'CHONKLY_SET_WALLET') {
+        // Set the valid wallet address as recipient so the transaction works
+        unlockBtn.dataset.recipient = address;
+      }
+
+      if (type === 'CHONKLY_SET_IMAGE') {
+        chonkImg.src = src;
+        placeholder.style.display = 'none';
+        imageContainer.style.display = 'flex';
+      }
+
+      if (type === 'CHONKLY_SOL_SUCCESS') {
+        // Reveal the image
+        chonkImg.classList.add('unlocked');
+        lockOverlay.classList.add('hidden');
+        unlockedBadge.style.display = 'block';
+        unlockBtn.disabled = false;
+        spinner.style.display = 'none';
+      }
+
+      if (type === 'CHONKLY_SOL_ERROR') {
+        unlockBtn.disabled = false;
+        unlockBtn.textContent = 'Retry — 0.01 SOL';
+        spinner.style.display = 'none';
+      }
+    });
+
+    // Fire payment request to parent
+    unlockBtn.addEventListener('click', () => {
+      unlockBtn.disabled = true;
+      spinner.style.display = 'inline-block';
+      window.parent.postMessage({
+        type: 'CHONKLY_SOL_REQUEST',
+        amount: unlockBtn.dataset.amount,
+        recipient: unlockBtn.dataset.recipient,
+        target: unlockBtn.dataset.target
+      }, '*');
+    });
+  </script>
+</body>
+</html>
